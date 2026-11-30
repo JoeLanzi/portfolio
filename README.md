@@ -24,6 +24,8 @@ Open http://localhost:3000. Add an OpenAI API key to `.env` to use chat; model a
 
 Content and config changes need a new deployment. Files under `public/` are accessible to visitors, including the chat context file.
 
+To keep a personal repository updated with template changes, follow [Receive template updates](docs/updating.md).
+
 ## Documentation
 
 - [Setup and deployment](docs/setup.md)
