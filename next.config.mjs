@@ -17,7 +17,7 @@ const nextConfig = {
     ],
   },
   outputFileTracingExcludes: {
-    "/api/routes/stream-response": [".git/**/*", ".next/cache/**/*"],
+    "/**": [".git/**/*", ".next/cache/**/*"],
   },
 };
 
