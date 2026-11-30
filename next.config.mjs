@@ -16,6 +16,9 @@ const nextConfig = {
       "public/**/*",
     ],
   },
+  outputFileTracingExcludes: {
+    "/api/routes/stream-response": [".git/**/*", ".next/cache/**/*"],
+  },
 };
 
 export default withMDX(nextConfig);
