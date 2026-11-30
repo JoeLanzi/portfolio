@@ -1,4 +1,4 @@
-import { getPosts } from "@/app/utils/utils";
+import { getContentCollection } from "@/app/utils/content";
 import { Column } from "@/once-ui/components";
 import { ProjectCard } from "@/components";
 
@@ -6,13 +6,8 @@ interface ProjectsProps {
   range?: [number, number?];
 }
 
-export function Projects({ range }: ProjectsProps) {
-  const allProjects = getPosts(["src", "app", "projects", "content"]);
-
-  const sortedProjects = allProjects.sort((a, b) => {
-    return new Date(b.metadata.publishedAt).getTime() - new Date(a.metadata.publishedAt).getTime();
-  });
-
+export async function Projects({ range }: ProjectsProps) {
+  const sortedProjects = await getContentCollection("project");
   const displayedProjects = range
     ? sortedProjects.slice(range[0] - 1, range[1] ?? sortedProjects.length)
     : sortedProjects;

@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { CustomMDX } from "@/components/mdx";
-import { getPosts } from "@/app/utils/utils";
+import { getContentBySlug, getContentSlugs } from "@/app/utils/content";
 import { AvatarGroup, Button, Column, Heading, Row, Text } from "@/once-ui/components";
 import { baseURL } from "@/app/resources";
 import { person } from "@/app/resources/content";
@@ -13,30 +13,40 @@ interface BlogParams {
   }>;
 }
 
+function toAbsoluteAssetUrl(value?: string): string {
+  if (!value) {
+    return "";
+  }
+
+  if (value.startsWith("http://") || value.startsWith("https://")) {
+    return value;
+  }
+
+  return `https://${baseURL}${value.startsWith("/") ? value : `/${value}`}`;
+}
+
 export async function generateStaticParams(): Promise<{ slug: string }[]> {
-  const posts = getPosts(["src", "app", "blog", "posts"]);
-  return posts.map((post) => ({
-    slug: post.slug,
+  const slugs = await getContentSlugs("blog");
+  return slugs.map((slug) => ({
+    slug,
   }));
 }
 
 export async function generateMetadata({ params }: BlogParams) {
   const { slug } = await params;
-  let post = getPosts(["src", "app", "blog", "posts"]).find((post) => post.slug === slug);
+  const post = await getContentBySlug("blog", slug);
 
   if (!post) {
     return;
   }
 
-  let {
+  const {
     title,
     publishedAt: publishedTime,
     summary: description,
-    images,
     image,
-    team,
   } = post.metadata;
-  let ogImage = image ? `https://${baseURL}${image}` : `https://${baseURL}/og?title=${title}`;
+  const ogImage = image ? toAbsoluteAssetUrl(image) : `https://${baseURL}/og?title=${title}`;
 
   return {
     title,
@@ -64,7 +74,7 @@ export async function generateMetadata({ params }: BlogParams) {
 
 export default async function Blog({ params }: BlogParams) {
   const { slug } = await params;
-  let post = getPosts(["src", "app", "blog", "posts"]).find((post) => post.slug === slug);
+  const post = await getContentBySlug("blog", slug);
 
   if (!post) {
     notFound();
@@ -89,7 +99,7 @@ export default async function Blog({ params }: BlogParams) {
             dateModified: post.metadata.publishedAt,
             description: post.metadata.summary,
             image: post.metadata.image
-              ? `https://${baseURL}${post.metadata.image}`
+              ? toAbsoluteAssetUrl(post.metadata.image)
               : `https://${baseURL}/og?title=${post.metadata.title}`,
             url: `https://${baseURL}/blog/${post.slug}`,
             author: {

@@ -1,4 +1,3 @@
-import { API_ENDPOINT } from "@/app/api/config";
 import { useConversationStore } from "@/app/api/stores/useConversationStore";
 import type { PageContext } from "@/app/api/types";
 
@@ -24,7 +23,7 @@ export async function sendChatMessage(
   };
 
   try {
-    const response = await fetch(API_ENDPOINT, {
+    const response = await fetch("/api/routes/stream-response", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

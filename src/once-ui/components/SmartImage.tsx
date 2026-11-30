@@ -100,6 +100,7 @@ const SmartImage: React.FC<SmartImageProps> = ({
 
   const isVideo = src?.endsWith(".mp4");
   const isYouTube = isYouTubeVideo(src);
+  const shouldSkipOptimization = unoptimized || /^https?:\/\//i.test(src);
 
   return (
     <>
@@ -155,7 +156,7 @@ const SmartImage: React.FC<SmartImageProps> = ({
             alt={alt}
             priority={priority}
             sizes={sizes}
-            unoptimized={unoptimized}
+            unoptimized={shouldSkipOptimization}
             fill
             style={{
               objectFit: objectFit,
@@ -208,7 +209,7 @@ const SmartImage: React.FC<SmartImageProps> = ({
                 alt={alt}
                 fill
                 sizes="90vw"
-                unoptimized={unoptimized}
+                unoptimized={shouldSkipOptimization}
                 style={{
                   objectFit: "contain",
                 }}

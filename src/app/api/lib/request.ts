@@ -1,6 +1,6 @@
 import "server-only";
 
-import { ALLOWED_ORIGINS } from "@/app/api/config";
+import { chat } from "../../../../portfolio.config";
 import type { ChatRequestBody, PageContext } from "@/app/api/types";
 
 const MAX_MESSAGE_LENGTH = 4_000;
@@ -98,7 +98,7 @@ export function isAllowedOrigin(request: Request): boolean {
     return process.env.NODE_ENV !== "production";
   }
 
-  return ALLOWED_ORIGINS.includes(origin);
+  return chat.allowedOrigins.includes(origin);
 }
 
 export async function parseChatRequest(request: Request): Promise<ChatRequestBody> {

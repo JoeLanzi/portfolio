@@ -136,7 +136,7 @@ const CodeBlock: React.FC<CodeBlockProps> = ({
       style={style}
       {...rest}
     >
-      {(codeInstances.length > 1 || (copyButton && !compact)) && (
+      {codeInstances.length > 0 && (codeInstances.length > 1 || (copyButton && !compact)) && (
         <Flex
           borderBottom="neutral-medium"
           zIndex={2}

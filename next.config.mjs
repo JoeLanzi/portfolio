@@ -13,7 +13,7 @@ const nextConfig = {
     "/api/routes/stream-response": [
       "src/app/blog/posts/**/*",
       "src/app/projects/content/**/*",
-      "public/resume-context.md",
+      "public/**/*",
     ],
   },
 };

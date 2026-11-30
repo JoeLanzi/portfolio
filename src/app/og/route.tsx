@@ -1,18 +1,17 @@
 /* eslint-disable @next/next/no-img-element */
 
 import { ImageResponse } from "next/og";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { baseURL } from "@/app/resources/config";
 import { person } from "@/app/resources/person";
 
-export const runtime = "edge";
+export const runtime = "nodejs";
 
 export async function GET(request: Request) {
   let url = new URL(request.url);
   let title = url.searchParams.get("title") || "Portfolio";
-  const font = fetch(new URL("../../../public/fonts/Inter.ttf", import.meta.url)).then((res) =>
-    res.arrayBuffer(),
-  );
-  const fontData = await font;
+  const fontData = await readFile(path.join(process.cwd(), "public/fonts/Inter.ttf"));
 
   return new ImageResponse(
     <div

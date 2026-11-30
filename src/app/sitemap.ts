@@ -1,13 +1,18 @@
-import { getPosts } from "@/app/utils/utils";
+import { getContentCollection } from "@/app/utils/content";
 import { baseURL, routes as routesConfig } from "@/app/resources";
 
 export default async function sitemap() {
-  const blogs = getPosts(["src", "app", "blog", "posts"]).map((post) => ({
+  const [blogsContent, worksContent] = await Promise.all([
+    getContentCollection("blog"),
+    getContentCollection("project"),
+  ]);
+
+  const blogs = blogsContent.map((post) => ({
     url: `https://${baseURL}/blog/${post.slug}`,
     lastModified: post.metadata.publishedAt,
   }));
 
-  const works = getPosts(["src", "app", "projects", "content"]).map((post) => ({
+  const works = worksContent.map((post) => ({
     url: `https://${baseURL}/projects/${post.slug}`,
     lastModified: post.metadata.publishedAt,
   }));

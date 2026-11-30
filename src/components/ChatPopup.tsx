@@ -4,15 +4,17 @@ import React, { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import styles from "./ChatPopup.module.scss";
 import { IconButton, Flex, Input, Heading, Text } from "@/once-ui/components";
-import { sendChatMessage, INITIAL_MESSAGE } from "@/app/api";
+import { sendChatMessage, chat } from "@/app/api";
 import type { ChatMessageItem } from "@/app/api";
 import { useConversationStore } from "@/app/api/stores/useConversationStore";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
+import { baseURL } from "@/app/resources";
+
 const INTERNAL_CHAT_HOSTS = new Set([
-  "joelanzi.com",
-  "www.joelanzi.com",
+  baseURL,
+  `www.${baseURL.replace(/^www\./, "")}`,
   "localhost:3000",
   "localhost:3001",
 ]);
@@ -103,7 +105,7 @@ export const PopChat: React.FC = () => {
     const initialAssistantMessage: ChatMessageItem = {
       type: "message",
       role: "assistant",
-      content: [{ type: "output_text", text: INITIAL_MESSAGE }],
+      content: [{ type: "output_text", text: chat.initialMessage }],
     };
 
     setChatMessages([initialAssistantMessage]);
@@ -234,12 +236,6 @@ export const PopChat: React.FC = () => {
             setIsSearching(false);
           }
           
-          // Scroll to bottom
-          setTimeout(() => {
-            if (chatContentRef.current) {
-              chatContentRef.current.scrollTop = chatContentRef.current.scrollHeight;
-            }
-          }, 100);
         }, {
           pathname: window.location.pathname,
           title: document.title,

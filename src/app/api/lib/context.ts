@@ -12,13 +12,13 @@ import {
   social,
   work,
 } from "@/app/resources";
-import { REMOTE_CONTEXT_CACHE_TTL_MS, getServerConfig } from "@/app/api/config";
+import { sources } from "../../../../portfolio.config";
 import type { PageContext } from "@/app/api/types";
-import { getPostsSafe, type Post as ContentPost } from "@/app/utils/utils";
+import { getContentCollection, type Post as ContentPost } from "@/app/utils/content";
 
 const MAX_PROJECT_EXCERPT_LENGTH = 600;
 const MAX_BLOG_EXCERPT_LENGTH = 500;
-const MAX_REMOTE_CONTEXT_LENGTH = 12_000;
+const MAX_CONTEXT_LENGTH = 12_000;
 
 const TEXT_REPLACEMENTS: Record<string, string> = {
   "\u00c2\u00b7": "·",
@@ -30,15 +30,11 @@ const TEXT_REPLACEMENTS: Record<string, string> = {
   "\u00e2\u20ac\u00a6": "...",
 };
 
-let remoteContextCache:
-  | {
-      expiresAt: number;
-      url: string;
-      value: string;
-    }
-  | null = null;
+function getResumeUrl(): string {
+  return sources.resume.trim() || "/resume.pdf";
+}
 
-const { PORTFOLIO_CONTEXT_URL } = getServerConfig();
+const PORTFOLIO_CONTEXT_URL = sources.portfolioContext.trim();
 
 function toAbsoluteUrl(path: string): string {
   if (!path) {
@@ -121,12 +117,6 @@ function createExcerpt(content: string, maxLength: number): string {
   }
 
   return `${text.slice(0, maxLength).trim()}...`;
-}
-
-function sortPosts(posts: ContentPost[]): ContentPost[] {
-  return [...posts].sort((left, right) => {
-    return new Date(right.metadata.publishedAt).getTime() - new Date(left.metadata.publishedAt).getTime();
-  });
 }
 
 function buildExperienceSection(): string {
@@ -220,12 +210,13 @@ function buildBlogSection(posts: ContentPost[]): string {
 }
 
 function buildLinksSection(): string {
+  const resumeUrl = getResumeUrl();
   const links = [
     `- Home: ${toAbsoluteUrl("/")}`,
     `- About: ${toAbsoluteUrl("/about")}`,
     `- Projects: ${toAbsoluteUrl("/projects")}`,
     `- Blog: ${toAbsoluteUrl("/blog")}`,
-    `- Resume: ${toAbsoluteUrl("/resume.pdf")}`,
+    `- Resume: ${toAbsoluteUrl(resumeUrl)}`,
     ...social
       .filter((entry) => entry.link)
       .map((entry) => `- ${entry.name}: ${entry.link}`),
@@ -235,6 +226,7 @@ function buildLinksSection(): string {
 }
 
 function buildSiteSection(projects: ContentPost[], posts: ContentPost[]): string {
+  const resumeUrl = getResumeUrl();
   const projectCount = projects.length;
   const postCount = posts.length;
   const projectTitles = projects.map((project) => project.metadata.title).join(", ");
@@ -252,10 +244,11 @@ function buildSiteSection(projects: ContentPost[], posts: ContentPost[]): string
 - Blog page count: ${postCount}
 - Blog posts currently listed: ${postTitles || "None listed"}
 - About page URL: ${toAbsoluteUrl("/about")}
-- Resume URL: ${toAbsoluteUrl("/resume.pdf")}`;
+- Resume URL: ${toAbsoluteUrl(resumeUrl)}`;
 }
 
 function buildLiveSiteSnapshot(projects: ContentPost[], posts: ContentPost[], pageContext?: PageContext): string {
+  const resumeUrl = getResumeUrl();
   const projectCount = projects.length;
   const postCount = posts.length;
   const projectList = projects.length
@@ -272,7 +265,7 @@ function buildLiveSiteSnapshot(projects: ContentPost[], posts: ContentPost[], pa
     `- Projects count: ${projectCount}`,
     `- Blog page: ${toAbsoluteUrl("/blog")}`,
     `- Blog post count: ${postCount}`,
-    `- Resume: ${toAbsoluteUrl("/resume.pdf")}`,
+    `- Resume: ${toAbsoluteUrl(resumeUrl)}`,
     `- Current path: ${pageContext?.pathname || "unknown"}`,
     "### Current Projects",
     projectList,
@@ -360,86 +353,31 @@ function buildCurrentPageSection(
   return lines.join("\n");
 }
 
-async function getRemoteContext(): Promise<string> {
-  if (!PORTFOLIO_CONTEXT_URL) {
-    return "";
-  }
-
-  if (
-    remoteContextCache &&
-    remoteContextCache.url === PORTFOLIO_CONTEXT_URL &&
-    remoteContextCache.expiresAt > Date.now()
-  ) {
-    return remoteContextCache.value;
-  }
-
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 2_500);
+async function getLocalContext(): Promise<string> {
+  if (!PORTFOLIO_CONTEXT_URL) return "";
 
   try {
-    if (PORTFOLIO_CONTEXT_URL.startsWith("/")) {
-      const normalizedPath = path.posix.normalize(PORTFOLIO_CONTEXT_URL);
-
-      if (!normalizedPath.startsWith("/") || normalizedPath.includes("..")) {
-        throw new Error("Local portfolio context path must stay within /public.");
-      }
-
-      const publicFilePath = path.join(
-        process.cwd(),
-        "public",
-        normalizedPath.slice(1).replace(/\//g, path.sep),
-      );
-
-      const rawText = await readFile(publicFilePath, "utf8");
-      const value = createExcerpt(rawText, MAX_REMOTE_CONTEXT_LENGTH);
-
-      remoteContextCache = {
-        url: PORTFOLIO_CONTEXT_URL,
-        value,
-        expiresAt: Date.now() + REMOTE_CONTEXT_CACHE_TTL_MS,
-      };
-
-      return value;
+    if (!PORTFOLIO_CONTEXT_URL.startsWith("/") || PORTFOLIO_CONTEXT_URL.startsWith("//")) {
+      throw new Error("Portfolio context must be a local path under /public.");
     }
-
-    const response = await fetch(PORTFOLIO_CONTEXT_URL, {
-      headers: {
-        Accept: "text/plain, text/markdown, application/json",
-      },
-      cache: "no-store",
-      signal: controller.signal,
-    });
-
-    if (!response.ok) {
-      throw new Error(`Remote context request failed with status ${response.status}`);
+    const publicDir = path.resolve(process.cwd(), "public");
+    const filePath = path.resolve(publicDir, `.${PORTFOLIO_CONTEXT_URL}`);
+    if (!filePath.startsWith(`${publicDir}${path.sep}`)) {
+      throw new Error("Portfolio context must be a local path under /public.");
     }
-
-    const contentType = response.headers.get("content-type") || "";
-    const rawText = contentType.includes("application/json")
-      ? JSON.stringify(await response.json(), null, 2)
-      : await response.text();
-
-    const value = createExcerpt(rawText, MAX_REMOTE_CONTEXT_LENGTH);
-
-    remoteContextCache = {
-      url: PORTFOLIO_CONTEXT_URL,
-      value,
-      expiresAt: Date.now() + REMOTE_CONTEXT_CACHE_TTL_MS,
-    };
-
-    return value;
+    return createExcerpt(await readFile(filePath, "utf8"), MAX_CONTEXT_LENGTH);
   } catch (error) {
-    console.error("Unable to load remote portfolio context:", error);
+    console.error("Unable to load portfolio context:", error);
     return "";
-  } finally {
-    clearTimeout(timeoutId);
   }
 }
 
 export async function buildPortfolioContext(pageContext?: PageContext): Promise<string> {
-  const blogPosts = sortPosts(getPostsSafe(["src", "app", "blog", "posts"]));
-  const projects = sortPosts(getPostsSafe(["src", "app", "projects", "content"]));
-  const remoteContext = await getRemoteContext();
+  const [blogPosts, projects, resumeContext] = await Promise.all([
+    getContentCollection("blog"),
+    getContentCollection("project"),
+    getLocalContext(),
+  ]);
 
   const sections = [
     "# Portfolio Context",
@@ -457,15 +395,17 @@ export async function buildPortfolioContext(pageContext?: PageContext): Promise<
     buildProjectsSection(projects),
     buildBlogSection(blogPosts),
     buildLinksSection(),
-    remoteContext ? `## Remote Context\n${remoteContext}` : "",
+    resumeContext ? `## Additional Context\n${resumeContext}` : "",
   ].filter(Boolean);
 
   return sections.join("\n\n");
 }
 
-export function buildLiveSiteContext(pageContext?: PageContext): string {
-  const blogPosts = sortPosts(getPostsSafe(["src", "app", "blog", "posts"]));
-  const projects = sortPosts(getPostsSafe(["src", "app", "projects", "content"]));
+export async function buildLiveSiteContext(pageContext?: PageContext): Promise<string> {
+  const [blogPosts, projects] = await Promise.all([
+    getContentCollection("blog"),
+    getContentCollection("project"),
+  ]);
 
   return buildLiveSiteSnapshot(projects, blogPosts, pageContext);
 }

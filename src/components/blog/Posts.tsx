@@ -1,4 +1,4 @@
-import { getPosts } from "@/app/utils/utils";
+import { getContentCollection } from "@/app/utils/content";
 import { Grid } from "@/once-ui/components";
 import Post from "./Post";
 
@@ -8,13 +8,8 @@ interface PostsProps {
   thumbnail?: boolean;
 }
 
-export function Posts({ range, columns = "1", thumbnail = false }: PostsProps) {
-  let allBlogs = getPosts(["src", "app", "blog", "posts"]);
-
-  const sortedBlogs = allBlogs.sort((a, b) => {
-    return new Date(b.metadata.publishedAt).getTime() - new Date(a.metadata.publishedAt).getTime();
-  });
-
+export async function Posts({ range, columns = "1", thumbnail = false }: PostsProps) {
+  const sortedBlogs = await getContentCollection("blog");
   const displayedBlogs = range
     ? sortedBlogs.slice(range[0] - 1, range.length === 2 ? range[1] : sortedBlogs.length)
     : sortedBlogs;

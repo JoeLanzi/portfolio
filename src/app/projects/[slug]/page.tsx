@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { CustomMDX } from "@/components/mdx";
-import { getPosts } from "@/app/utils/utils";
+import { getContentBySlug, getContentSlugs } from "@/app/utils/content";
 import { AvatarGroup, Button, Column, Flex, Heading, SmartImage, Text } from "@/once-ui/components";
 import { baseURL } from "@/app/resources";
 import { person } from "@/app/resources/content";
@@ -13,16 +13,28 @@ interface ProjectParams {
   }>;
 }
 
+function toAbsoluteAssetUrl(value?: string): string {
+  if (!value) {
+    return "";
+  }
+
+  if (value.startsWith("http://") || value.startsWith("https://")) {
+    return value;
+  }
+
+  return `https://${baseURL}${value.startsWith("/") ? value : `/${value}`}`;
+}
+
 export async function generateStaticParams(): Promise<{ slug: string }[]> {
-  const posts = getPosts(["src", "app", "projects", "content"]);
-  return posts.map((post) => ({
-    slug: post.slug,
+  const slugs = await getContentSlugs("project");
+  return slugs.map((slug) => ({
+    slug,
   }));
 }
 
 export async function generateMetadata({ params }: ProjectParams) {
   const { slug } = await params;
-  const post = getPosts(["src", "app", "projects", "content"]).find((entry) => entry.slug === slug);
+  const post = await getContentBySlug("project", slug);
 
   if (!post) {
     return;
@@ -32,17 +44,13 @@ export async function generateMetadata({ params }: ProjectParams) {
     title,
     publishedAt: publishedTime,
     summary: description,
-    images,
     image,
-    team,
   } = post.metadata;
-  const ogImage = image ? `https://${baseURL}${image}` : `https://${baseURL}/og?title=${title}`;
+  const ogImage = image ? toAbsoluteAssetUrl(image) : `https://${baseURL}/og?title=${title}`;
 
   return {
     title,
     description,
-    images,
-    team,
     openGraph: {
       title,
       description,
@@ -66,7 +74,7 @@ export async function generateMetadata({ params }: ProjectParams) {
 
 export default async function ProjectPage({ params }: ProjectParams) {
   const { slug } = await params;
-  const post = getPosts(["src", "app", "projects", "content"]).find((entry) => entry.slug === slug);
+  const post = await getContentBySlug("project", slug);
 
   if (!post) {
     notFound();
@@ -91,7 +99,7 @@ export default async function ProjectPage({ params }: ProjectParams) {
             dateModified: post.metadata.publishedAt,
             description: post.metadata.summary,
             image: post.metadata.image
-              ? `https://${baseURL}${post.metadata.image}`
+              ? toAbsoluteAssetUrl(post.metadata.image)
               : `https://${baseURL}/og?title=${post.metadata.title}`,
             url: `https://${baseURL}/projects/${post.slug}`,
             author: {

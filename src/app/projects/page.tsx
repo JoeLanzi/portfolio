@@ -1,8 +1,20 @@
-import { getPosts } from "@/app/utils/utils";
+import { getContentCollection } from "@/app/utils/content";
 import { Column } from "@/once-ui/components";
 import { Projects } from "@/components/projects/Projects";
 import { baseURL } from "@/app/resources";
 import { person, work } from "@/app/resources/content";
+
+function toAbsoluteAssetUrl(value?: string): string {
+  if (!value) {
+    return "";
+  }
+
+  if (value.startsWith("http://") || value.startsWith("https://")) {
+    return value;
+  }
+
+  return `https://${baseURL}${value.startsWith("/") ? value : `/${value}`}`;
+}
 
 export async function generateMetadata() {
   const title = work.title;
@@ -33,8 +45,8 @@ export async function generateMetadata() {
   };
 }
 
-export default function ProjectsPage() {
-  const allProjects = getPosts(["src", "app", "projects", "content"]);
+export default async function ProjectsPage() {
+  const allProjects = await getContentCollection("project");
 
   return (
     <Column maxWidth="m">
@@ -58,7 +70,7 @@ export default function ProjectsPage() {
               headline: project.metadata.title,
               description: project.metadata.summary,
               url: `https://${baseURL}/projects/${project.slug}`,
-              image: `${baseURL}/${project.metadata.image}`,
+              image: toAbsoluteAssetUrl(project.metadata.image),
             })),
           }),
         }}
