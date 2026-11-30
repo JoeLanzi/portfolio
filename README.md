@@ -16,11 +16,11 @@ Open http://localhost:3000. Add an OpenAI API key to `.env` to use chat; model a
 
 ## Customize
 
-- `portfolio.config.js` â€” profile, pages, theme, routes, asset paths, and chat settings.
-- `src/app/blog/posts/` â€” blog posts as MDX.
-- `src/app/projects/content/` â€” project pages as MDX.
-- `public/` â€” images, resume PDF, and additional chat context.
-- `.env` â€” OpenAI key and model settings. Never commit secrets.
+- `portfolio.config.js` - profile, pages, theme, routes, asset paths, and chat settings.
+- `src/app/blog/posts/` - blog posts as MDX.
+- `src/app/projects/content/` - project pages as MDX.
+- `public/` - images, resume PDF, and additional chat context.
+- `.env` - OpenAI key and model settings. Never commit secrets.
 
 Content and config changes need a new deployment. Files under `public/` are accessible to visitors, including the chat context file.
 
