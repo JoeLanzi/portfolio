@@ -1,4 +1,4 @@
-﻿import { NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { Agent, Runner, tool } from "@openai/agents";
 import { z } from "zod";
 import { chat } from "../../../../../portfolio.config";
@@ -58,7 +58,7 @@ export async function POST(request: Request) {
         const send = (event: string, data: unknown = {}) =>
           { if (!cancelled) controller.enqueue(encoder.encode(`data: ${JSON.stringify({ event, data })}\n\n`)); };
         try {
-          const marker = "[FOLLOW_UPS]";
+          const marker = /\[\s*FOLLOW_UPS\s*\]/;
           let pending = "";
           let followUps = "";
           let readingFollowUps = false;
@@ -68,15 +68,15 @@ export async function POST(request: Request) {
               continue;
             }
             pending += delta;
-            const markerIndex = pending.indexOf(marker);
-            if (markerIndex !== -1) {
-              const answer = pending.slice(0, markerIndex).trimEnd();
+            const markerMatch = marker.exec(pending);
+            if (markerMatch) {
+              const answer = pending.slice(0, markerMatch.index).trimEnd();
               if (answer) send("response.output_text.delta", { delta: answer, item_id: messageId });
-              followUps = pending.slice(markerIndex + marker.length);
+              followUps = pending.slice(markerMatch.index + markerMatch[0].length);
               pending = "";
               readingFollowUps = true;
-            } else if (pending.length > marker.length) {
-              const split = pending.length - marker.length;
+            } else if (pending.length > 32) {
+              const split = pending.length - 32;
               send("response.output_text.delta", { delta: pending.slice(0, split), item_id: messageId });
               pending = pending.slice(split);
             }
