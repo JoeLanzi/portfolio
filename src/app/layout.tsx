@@ -96,6 +96,7 @@ export default async function RootLayout({ children }: RootLayoutProps) {
       <ToastProvider>
         <Column style={{ minHeight: "100vh" }} as="body" fillWidth margin="0" padding="0">
           <Background
+            className="portfolio-background"
             mask={{
               cursor: effects.mask.cursor,
               x: effects.mask.x,

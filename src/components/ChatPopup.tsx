@@ -3,7 +3,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import styles from "./ChatPopup.module.scss";
-import { IconButton, Flex, Input, Heading, Text } from "@/once-ui/components";
+import { Icon, IconButton, Flex, Text } from "@/once-ui/components";
 import { chat } from "../../portfolio.config";
 import { sendChatMessage } from "@/features/chat/client";
 import type { ChatMessageItem } from "@/features/chat/types";
@@ -11,7 +11,7 @@ import { useConversationStore } from "@/features/chat/store";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
-import { baseURL } from "@/app/resources";
+import { baseURL, person } from "@/app/resources";
 
 const INTERNAL_CHAT_HOSTS = new Set([
   baseURL,
@@ -85,18 +85,99 @@ function shouldOpenInNewTab(href?: string): boolean {
 
 export const PopChat: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
-  const [isExpanded, setIsExpanded] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
+  const [panelWidth, setPanelWidth] = useState(420);
+  const [viewportWidth, setViewportWidth] = useState(0);
   const [message, setMessage] = useState("");
   const [isSearching, setIsSearching] = useState(false);
-  const { chatMessages, setChatMessages } = useConversationStore();
+  const [isSending, setIsSending] = useState(false);
+  const [followUps, setFollowUps] = useState<string[]>([]);
+  const { chatMessages, setChatMessages, resetConversation } = useConversationStore();
 
   const chatContentRef = useRef<HTMLDivElement>(null);
+  const launcherRef = useRef<HTMLButtonElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 1023px)");
+    const update = () => {
+      setIsMobile(media.matches);
+      setViewportWidth(window.innerWidth);
+      setPanelWidth((width) => Math.min(width, window.innerWidth));
+    };
+    update();
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    document.body.style.setProperty("--portfolio-chat-width", `${panelWidth}px`);
+  }, [isOpen, panelWidth]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle(
+      styles.fullWidthChat,
+      isOpen && !isMobile && viewportWidth > 0 && panelWidth >= viewportWidth,
+    );
+    return () => root.classList.remove(styles.fullWidthChat);
+  }, [isOpen, isMobile, panelWidth, viewportWidth]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    document.body.classList.add(styles.siteWithChat);
+    if (window.matchMedia("(min-width: 1024px)").matches) {
+      inputRef.current?.focus();
+    } else {
+      panelRef.current?.focus();
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsOpen(false);
+        requestAnimationFrame(() => launcherRef.current?.focus());
+      }
+      if (event.key === "Tab" && window.matchMedia("(max-width: 1023px)").matches) {
+        const focusable = panelRef.current?.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        );
+        if (!focusable?.length) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && (document.activeElement === first || document.activeElement === panelRef.current)) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.classList.remove(styles.siteWithChat);
+      document.body.classList.remove(styles.resizing);
+      document.body.style.removeProperty("--portfolio-chat-width");
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen || !isMobile || !panelRef.current) return;
+    const siblings = Array.from(document.body.children).filter(
+      (element): element is HTMLElement => element instanceof HTMLElement && element !== panelRef.current,
+    );
+    const previous = siblings.map((element) => element.inert);
+    siblings.forEach((element) => { element.inert = true; });
+    return () => siblings.forEach((element, index) => { element.inert = previous[index]; });
+  }, [isOpen, isMobile]);
 
   useEffect(() => {
     if (chatContentRef.current) {
       chatContentRef.current.scrollTop = chatContentRef.current.scrollHeight;
     }
-  }, [chatMessages]);
+  }, [chatMessages, followUps, isSending]);
 
   useEffect(() => {
     if (chatMessages.length > 0) {
@@ -112,24 +193,24 @@ export const PopChat: React.FC = () => {
     setChatMessages([initialAssistantMessage]);
   }, [chatMessages.length, setChatMessages]);
 
-  const handleClick = () => {
-    setIsOpen(true);
-  };
-
   const handleClose = () => {
     setIsOpen(false);
-  };
-
-  const handleExpand = () => {
-    setIsExpanded(!isExpanded);
+    requestAnimationFrame(() => launcherRef.current?.focus());
   };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setMessage(e.target.value);
   };
 
-  const handleSendMessage = async () => {
-    if (message.trim()) {
+  const resizePanel = (width: number) => {
+    setPanelWidth(Math.max(320, Math.min(window.innerWidth, width)));
+  };
+
+  const handleSendMessage = async (input = message) => {
+    const text = input.trim();
+    if (text && !isSending) {
+      setIsSending(true);
+      setFollowUps([]);
       // Create a copy of the current messages first
       const currentMessages = [...chatMessages];
       
@@ -137,7 +218,7 @@ export const PopChat: React.FC = () => {
       const userMessage: ChatMessageItem = {
         type: "message",
         role: "user",
-        content: [{ type: "input_text", text: message }],
+        content: [{ type: "input_text", text }],
       };
       
       // Add user message to our local copy
@@ -150,8 +231,12 @@ export const PopChat: React.FC = () => {
   
       try {
         // Send message to API
-        await sendChatMessage(message, (data) => {
+        await sendChatMessage(text, (data) => {
           const { event, data: eventData } = data;
+          if (event === "response.follow_ups") {
+            setFollowUps(eventData.questions);
+            return;
+          }
 
           // Stop the loading state once text starts streaming or the response finishes.
           if (
@@ -252,6 +337,9 @@ export const PopChat: React.FC = () => {
           },
         ]);
         setIsSearching(false);
+      } finally {
+        setIsSending(false);
+        setIsSearching(false);
       }
     }
   };
@@ -313,32 +401,85 @@ export const PopChat: React.FC = () => {
 
   return (
     <>
-      {/* Chat button */}
-      {!isOpen && (
-        <div className={styles.chatCon}>
-          <IconButton
-            icon="chat"
-            onClick={handleClick}
-            tooltip="AI Chat"
-            size="s"
-            variant="ghost"
-          />
-        </div>
-      )}
+      <button
+        ref={launcherRef}
+        type="button"
+        className={`${styles.launcher} ${isOpen ? styles.launcherOpen : ""}`}
+        onClick={() => isOpen ? handleClose() : setIsOpen(true)}
+        aria-expanded={isOpen}
+        aria-controls="portfolio-chat"
+      >
+        <Icon name="chat" size="s" />
+        <span>Ask about {person.firstName}</span>
+      </button>
 
-      {/* Chat panel */}
-      <div className={`${styles.chatPanel} ${isOpen ? styles.open : ""} ${isExpanded ? styles.expanded : ""}`}>
-        <div className={styles.expandButtonContainer}>
+      {isOpen && (
+      <section
+        ref={panelRef}
+        id="portfolio-chat"
+        className={styles.chatPanel}
+        role="dialog"
+        aria-label="Portfolio chat"
+        aria-modal={isMobile || undefined}
+        tabIndex={-1}
+      >
+        {!isMobile && (
+          <div
+            className={styles.resizeHandle}
+            role="separator"
+            aria-label="Resize chat"
+            title="Drag to resize"
+            aria-orientation="vertical"
+            aria-valuemin={320}
+            aria-valuemax={viewportWidth}
+            aria-valuenow={panelWidth}
+            tabIndex={0}
+            onPointerDown={(event) => {
+              if (event.button !== 0) return;
+              event.preventDefault();
+              event.currentTarget.setPointerCapture(event.pointerId);
+              document.body.classList.add(styles.resizing);
+            }}
+            onPointerMove={(event) => {
+              if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+                resizePanel(window.innerWidth - event.clientX);
+              }
+            }}
+            onPointerUp={(event) => {
+              if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+                event.currentTarget.releasePointerCapture(event.pointerId);
+              }
+              document.body.classList.remove(styles.resizing);
+            }}
+            onPointerCancel={() => document.body.classList.remove(styles.resizing)}
+            onLostPointerCapture={() => document.body.classList.remove(styles.resizing)}
+            onKeyDown={(event) => {
+              const step = event.shiftKey ? 80 : 20;
+              if (event.key === "ArrowLeft") resizePanel(panelWidth + step);
+              else if (event.key === "ArrowRight") resizePanel(panelWidth - step);
+              else if (event.key === "Home") resizePanel(320);
+              else if (event.key === "End") resizePanel(window.innerWidth);
+              else return;
+              event.preventDefault();
+            }}
+          />
+        )}
+        <div className={styles.header}>
           <IconButton
-            icon="expand"
-            onClick={handleExpand}
+            type="button"
+            icon="newChat"
             size="s"
             variant="ghost"
-            aria-label="Expand chat"
-            className={styles.expandButton}
+            aria-label="New chat"
+            title="New chat"
+            disabled={isSending}
+            onClick={() => {
+              resetConversation();
+              setMessage("");
+              setFollowUps([]);
+              inputRef.current?.focus();
+            }}
           />
-        </div>
-        <div className={styles.closeButtonContainer}>
           <IconButton
             icon="close"
             onClick={handleClose}
@@ -348,12 +489,13 @@ export const PopChat: React.FC = () => {
             className={styles.closeButton}
           />
         </div>
-        <Flex direction="column" fillWidth style={{ overflowY: "auto" }}>
-          <div className={styles.header}>
-            <Heading variant="heading-strong-l">AI Chat</Heading>
-          </div>
           <div className={styles.chatContent} ref={chatContentRef}>
-            {chatMessages.map((msg, index) => (
+            {chatMessages.length === 1 && !isSending && (
+              <div className={styles.emptyState}>
+                <p>What can I help you explore?</p>
+              </div>
+            )}
+            {chatMessages.slice(1).map((msg, index) => (
               <Flex key={index} style={{ justifyContent: msg.role === "user" ? "flex-end" : "flex-start" }} fillWidth>
                 <div className={msg.role === "user" ? styles.userMessage : styles.replyMessage}>
                   {renderMessageText(msg)}
@@ -361,7 +503,7 @@ export const PopChat: React.FC = () => {
               </Flex>
             ))}
             {isSearching && (
-              <div className={styles.searchingIndicator}>
+              <div className={styles.searchingIndicator} role="status">
                 <Text>Thinking</Text>
                 <div className={styles.searchingDot}></div>
                 <div className={styles.searchingDot}></div>
@@ -369,31 +511,42 @@ export const PopChat: React.FC = () => {
               </div>
             )}
           </div>
-          <div className={styles.inputContainer}>
-            <Input
+          {!isSending && (chatMessages.length === 1 || followUps.length > 0) && (
+            <div className={styles.suggestions} aria-label="Suggested questions">
+              {(chatMessages.length === 1 ? [
+                `What has ${person.firstName} built?`,
+                `What is ${person.firstName}'s experience?`,
+                `What are ${person.firstName}'s key skills?`,
+              ] : followUps).map((question) => (
+                <button type="button" key={question} onClick={() => handleSendMessage(question)}>
+                  {question}
+                </button>
+              ))}
+            </div>
+          )}
+          <form className={styles.inputContainer} onSubmit={(event) => { event.preventDefault(); handleSendMessage(); }}>
+            <div className={styles.composer}>
+              <input
+              ref={inputRef}
               id="chat-input"
-              label="Type a message"
+              className={styles.input}
+              aria-label="Message"
+              placeholder="Ask a question..."
               value={message}
               onChange={handleInputChange}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  handleSendMessage();
-                }
-              }}
-              hasSuffix={
-                <IconButton
-                  onClick={handleSendMessage}
-                  variant="ghost"
-                  size="s"
-                  icon="send"
-                >
-                </IconButton>
-              }
-            />
-          </div>
-        </Flex>
-      </div>
+              />
+              <button
+                type="submit"
+                className={styles.sendButton}
+                aria-label="Send message"
+                disabled={isSending || !message.trim()}
+              >
+                <Icon name="send" size="s" />
+              </button>
+            </div>
+          </form>
+      </section>
+      )}
     </>
   );
 };
