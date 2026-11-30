@@ -17,7 +17,11 @@ const nextConfig = {
     ],
   },
   outputFileTracingExcludes: {
-    "/**": [".git/**/*", ".next/cache/**/*"],
+    "/**": [
+      ".git/**/*",
+      ".next/cache/**/*",
+      "public/**/*.{avif,bmp,gif,ico,jpeg,jpg,png,svg,tif,tiff,webp,mp4,webm,mov,mp3,wav,flac,pdf}",
+    ],
   },
 };
 
