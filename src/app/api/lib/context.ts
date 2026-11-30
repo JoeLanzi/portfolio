@@ -13,7 +13,7 @@ import {
   work,
 } from "@/app/resources";
 import { sources } from "../../../../portfolio.config";
-import type { PageContext } from "@/app/api/types";
+import type { PageContext } from "@/features/chat/types";
 import { getContentCollection, type Post as ContentPost } from "@/app/utils/content";
 
 const MAX_PROJECT_EXCERPT_LENGTH = 600;
@@ -247,35 +247,6 @@ function buildSiteSection(projects: ContentPost[], posts: ContentPost[]): string
 - Resume URL: ${toAbsoluteUrl(resumeUrl)}`;
 }
 
-function buildLiveSiteSnapshot(projects: ContentPost[], posts: ContentPost[], pageContext?: PageContext): string {
-  const resumeUrl = getResumeUrl();
-  const projectCount = projects.length;
-  const postCount = posts.length;
-  const projectList = projects.length
-    ? projects.map((project) => `- ${project.metadata.title}: ${toAbsoluteUrl(`/projects/${project.slug}`)}`).join("\n")
-    : "- None";
-  const postList = posts.length
-    ? posts.map((post) => `- ${post.metadata.title}: ${toAbsoluteUrl(`/blog/${post.slug}`)}`).join("\n")
-    : "- None";
-
-  const lines = [
-    "## Live Site Snapshot",
-    "- This live snapshot overrides any earlier claims in the conversation about what is currently on the site.",
-    `- Projects page: ${toAbsoluteUrl("/projects")}`,
-    `- Projects count: ${projectCount}`,
-    `- Blog page: ${toAbsoluteUrl("/blog")}`,
-    `- Blog post count: ${postCount}`,
-    `- Resume: ${toAbsoluteUrl(resumeUrl)}`,
-    `- Current path: ${pageContext?.pathname || "unknown"}`,
-    "### Current Projects",
-    projectList,
-    "### Current Blog Posts",
-    postList,
-  ];
-
-  return lines.join("\n");
-}
-
 function buildCurrentPageSection(
   pageContext: PageContext | undefined,
   projects: ContentPost[],
@@ -399,15 +370,6 @@ export async function buildPortfolioContext(pageContext?: PageContext): Promise<
   ].filter(Boolean);
 
   return sections.join("\n\n");
-}
-
-export async function buildLiveSiteContext(pageContext?: PageContext): Promise<string> {
-  const [blogPosts, projects] = await Promise.all([
-    getContentCollection("blog"),
-    getContentCollection("project"),
-  ]);
-
-  return buildLiveSiteSnapshot(projects, blogPosts, pageContext);
 }
 
 export function buildPageContextNote(pageContext?: PageContext): string {

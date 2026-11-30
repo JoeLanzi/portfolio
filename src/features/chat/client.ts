@@ -1,5 +1,5 @@
-import { useConversationStore } from "@/app/api/stores/useConversationStore";
-import type { PageContext } from "@/app/api/types";
+import { useConversationStore } from "./store";
+import type { PageContext } from "./types";
 
 /**
  * Sends a chat message and streams the response

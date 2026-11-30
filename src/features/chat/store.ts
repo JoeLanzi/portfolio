@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { ChatMessageItem } from "@/app/api/types";
+import type { ChatMessageItem } from "./types";
 
 interface ConversationState {
   chatMessages: ChatMessageItem[];

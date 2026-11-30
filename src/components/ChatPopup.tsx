@@ -4,9 +4,10 @@ import React, { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import styles from "./ChatPopup.module.scss";
 import { IconButton, Flex, Input, Heading, Text } from "@/once-ui/components";
-import { sendChatMessage, chat } from "@/app/api";
-import type { ChatMessageItem } from "@/app/api";
-import { useConversationStore } from "@/app/api/stores/useConversationStore";
+import { chat } from "../../portfolio.config";
+import { sendChatMessage } from "@/features/chat/client";
+import type { ChatMessageItem } from "@/features/chat/types";
+import { useConversationStore } from "@/features/chat/store";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 

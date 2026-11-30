@@ -1,7 +1,7 @@
 import "server-only";
 
 import { sources } from "../../../../portfolio.config";
-import type { PageContext } from "@/app/api/types";
+import type { PageContext } from "@/features/chat/types";
 
 type ChatLogInput = {
   message: string;

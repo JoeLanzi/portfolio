@@ -1,7 +1,7 @@
 import "server-only";
 
 import { chat } from "../../../../portfolio.config";
-import type { ChatRequestBody, PageContext } from "@/app/api/types";
+import type { ChatRequestBody, PageContext } from "@/features/chat/types";
 
 const MAX_MESSAGE_LENGTH = 4_000;
 

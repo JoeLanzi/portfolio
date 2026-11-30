@@ -10,6 +10,7 @@
 | `src/app/utils/content.ts` | Server-side MDX collection loading and sorting. |
 | `src/app/resources/` | App-facing exports from the root config. |
 | `src/components/` | Portfolio components, including chat. |
+| `src/features/chat/` | Chat client, conversation state, and shared types. |
 | `src/once-ui/` | Local UI components, styles, and design tokens. |
 | `src/middleware.ts` | In-memory API rate limiting. |
 | `public/` | Public static assets, resume, and optional chat context. |

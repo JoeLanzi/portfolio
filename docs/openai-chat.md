@@ -20,5 +20,5 @@ Middleware limits API requests to five per IP per 30 seconds and may block repea
 - `src/app/api/routes/stream-response/route.ts` — agent, tool, and streaming endpoint.
 - `src/app/api/lib/context.ts` — context assembly.
 - `src/app/api/lib/request.ts` — request and origin validation.
-- `src/app/api/hooks/useChat.ts` — client request and stream handling.
+- `src/features/chat/` — client request, conversation state, and shared types.
 - `src/components/ChatPopup.tsx` — chat interface.
