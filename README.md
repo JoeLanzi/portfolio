@@ -31,5 +31,6 @@ Content and config changes need a new deployment. Files under `public/` are acce
 - [Chat architecture](docs/openai-chat.md)
 - [Project structure](docs/project-structure.md)
 - [Once UI](docs/once-ui.md)
+- [Keeping a personal site up to date](docs/updating.md)
 
 Licensed under CC BY-NC 4.0.
