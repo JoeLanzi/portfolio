@@ -83,16 +83,18 @@ export async function POST(request: Request) {
           }
           await result.completed;
           if (pending) send("response.output_text.delta", { delta: pending, item_id: messageId });
+          let suggestions: string[] = [];
           if (readingFollowUps) {
             try {
               const questions: unknown = JSON.parse(followUps.trim());
               if (Array.isArray(questions)) {
-                send("response.follow_ups", { questions: questions.filter((question): question is string => typeof question === "string" && question.trim().length > 0).slice(0, 3) });
+                suggestions = questions.filter((question): question is string => typeof question === "string" && question.trim().length > 0).slice(0, 3);
               }
             } catch {
               // An invalid suggestion payload should not interrupt the answer.
             }
           }
+          send("response.follow_ups", { questions: suggestions.length ? suggestions : ["Can you tell me more?", "What projects are relevant?", "What experience stands out?"] });
           send("response.completed", { response: { id: result.lastResponseId } });
           send("done");
         } catch (error) {
